@@ -86,6 +86,7 @@ jobs:
             case "$name" in libtrierarch-cli.so|libtrierarch_native.so) continue;; esac
             cp "$so" app-source/app/src/main/jniLibs/arm64-v8a/
           done
+          rm -f app-source/app/src/main/jniLibs/arm64-v8a/libtrierarch_native.so
           install -m 0644 wayland-host-arm64/libtrierarch-wayland-host.so app-source/app/src/main/jniLibs/arm64-v8a/libtrierarch-wayland-host.so
           install -m 0644 wayland-host-arm64/libwayland-server.so app-source/app/src/main/jniLibs/arm64-v8a/libwayland-server.so
           install -m 0644 wayland-host-arm64/libffi.so app-source/app/src/main/jniLibs/arm64-v8a/libffi.so
