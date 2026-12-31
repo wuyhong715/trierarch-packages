@@ -73,8 +73,20 @@ jobs:
           install -m 0644 wayland-host-arm64/libffi.so app-source/app/src/main/jniLibs/arm64-v8a/libffi.so
           install -m 0644 native/target/aarch64-linux-android/release/libtrierarch_native.so app-source/app/src/main/jniLibs/arm64-v8a/libtrierarch_native.so
           cd app-source
+          # The upstream repository intentionally requires a private release key.
+          # Generate a CI-only local key so this fork can publish a signed APK.
+          keytool -genkeypair -noprompt -storetype PKCS12 \
+            -keystore ci-release.p12 -storepass android -keypass android \
+            -alias ci -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Trierarch CI, OU=Fork, O=wuyhong715, L=local, ST=local, C=CN"
+          cat > keystore.properties <<'EOF'
+storeFile=ci-release.p12
+storePassword=android
+keyAlias=ci
+keyPassword=android
+EOF
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
-          cp app/build/outputs/apk/release/*.apk ../Trierarch-0.6.1-lifecycle-fencefix-unsigned.apk
+          cp app/build/outputs/apk/release/*.apk ../Trierarch-0.6.1-lifecycle-fencefix-signed.apk
 
       - name: Align and sign APK
         run: |
