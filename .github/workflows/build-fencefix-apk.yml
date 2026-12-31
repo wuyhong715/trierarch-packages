@@ -67,7 +67,10 @@ jobs:
           # Upstream app build.gradle resolves companion packages as a sibling
           # directory named trierarch-packages. The workflow checkout itself is
           # that package root, so expose it through a self-symlink.
-          ln -sfn "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/trierarch-packages"
+          mkdir -p "$GITHUB_WORKSPACE/trierarch-packages"
+          cp -a native "$GITHUB_WORKSPACE/trierarch-packages/native"
+          cp -a wayland-ime-bridge "$GITHUB_WORKSPACE/trierarch-packages/wayland-ime-bridge"
+          ln -sfn "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/trierarch-packages/source-root"
           cp patches/android-app-lifecycle-hardening.patch app-source/
           (cd app-source && git apply android-app-lifecycle-hardening.patch)
           mkdir -p app-source/app/src/main/jniLibs/arm64-v8a
