@@ -70,6 +70,11 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/trierarch-packages"
           cp -a native "$GITHUB_WORKSPACE/trierarch-packages/native"
           cp -a wayland-ime-bridge "$GITHUB_WORKSPACE/trierarch-packages/wayland-ime-bridge"
+          cp -a wayland-host "$GITHUB_WORKSPACE/trierarch-packages/wayland-host"
+          cp -a x11-host "$GITHUB_WORKSPACE/trierarch-packages/x11-host"
+          cp -a scripts "$GITHUB_WORKSPACE/trierarch-packages/scripts"
+          # The upstream Gradle task rebuilds companion native artifacts; all
+          # required source trees are now staged at its expected root.
           ln -sfn "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/trierarch-packages/source-root"
           cp patches/android-app-lifecycle-hardening.patch app-source/
           (cd app-source && git apply android-app-lifecycle-hardening.patch)
