@@ -1,0 +1,46 @@
+name: wayland-host Android arm64
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "wayland-host/**"
+      - ".github/workflows/wayland-host-android.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y             curl git make meson ninja-build pkg-config             libwayland-bin
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install             "platform-tools"             "platforms;android-35"             "build-tools;35.0.0"             "ndk;27.2.12479018"
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME}}"
+          echo "ANDROID_NDK_HOME=${sdk_root}/ndk/27.2.12479018" >> "${GITHUB_ENV}"
+
+      - name: Fetch pinned dependencies
+        run: bash wayland-host/scripts/fetch.sh
+
+      - name: Build Android arm64 host
+        run: bash wayland-host/scripts/build-android.sh
+
+      - name: Upload arm64 host libraries
+        uses: actions/upload-artifact@v4
+        with:
+          name: trierarch-wayland-host-arm64
+          path: wayland-host/dist/android/arm64-v8a/*
+          if-no-files-found: error
