@@ -68,16 +68,16 @@ jobs:
           # directory named trierarch-packages. The workflow checkout itself is
           # that package root, so expose it through a self-symlink.
           mkdir -p "$GITHUB_WORKSPACE/trierarch-packages"
-          cp -a native "$GITHUB_WORKSPACE/trierarch-packages/native"
-          cp -a wayland-ime-bridge "$GITHUB_WORKSPACE/trierarch-packages/wayland-ime-bridge"
-          cp -a wayland-host "$GITHUB_WORKSPACE/trierarch-packages/wayland-host"
-          cp -a x11-host "$GITHUB_WORKSPACE/trierarch-packages/x11-host"
-          cp -a scripts "$GITHUB_WORKSPACE/trierarch-packages/scripts"
+          mkdir -p "$GITHUB_WORKSPACE/trierarch-packages"
+          # The upstream Gradle task resolves every companion package from this
+          # sibling root. Copy all package trees, not only the first few hosts.
+          for d in "$GITHUB_WORKSPACE"/*; do
+            b=$(basename "$d")
+            case "$b" in .git|app-source|trierarch-packages) continue;; esac
+            cp -a "$d" "$GITHUB_WORKSPACE/trierarch-packages/$b"
+          done
           sudo apt-get update
           sudo apt-get install -y gcc-aarch64-linux-gnu
-          # The upstream Gradle task rebuilds companion native artifacts; all
-          # required source trees are now staged at its expected root.
-          ln -sfn "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/trierarch-packages/source-root"
           cp patches/android-app-lifecycle-hardening.patch app-source/
           (cd app-source && git apply android-app-lifecycle-hardening.patch)
           mkdir -p app-source/app/src/main/jniLibs/arm64-v8a
