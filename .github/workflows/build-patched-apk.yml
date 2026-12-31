@@ -1,6 +1,9 @@
 name: Build patched Trierarch APK
 
 on:
+  push:
+    branches:
+      - fix/android-wsi-fence
   workflow_dispatch:
 
 permissions:
