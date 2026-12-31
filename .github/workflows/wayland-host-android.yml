@@ -20,7 +20,7 @@ jobs:
       - name: Install host build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y             curl git make meson ninja-build pkg-config             libwayland-bin
+          sudo apt-get install -y             curl git make meson ninja-build pkg-config             libexpat1-dev libwayland-bin
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
@@ -36,6 +36,21 @@ jobs:
 
       - name: Fetch pinned dependencies
         run: bash wayland-host/scripts/fetch.sh
+
+      - name: Build the pinned native wayland-scanner
+        run: |
+          scanner_prefix="${RUNNER_TEMP}/wayland-scanner"
+          scanner_build="${RUNNER_TEMP}/wayland-scanner-build"
+          meson setup "${scanner_build}" wayland-host/sources/wayland \
+            --prefix="${scanner_prefix}" --libdir=lib \
+            -Dlibraries=false -Dscanner=true -Dtests=false \
+            -Ddocumentation=false -Ddtd_validation=false
+          meson compile -C "${scanner_build}"
+          meson install -C "${scanner_build}"
+          sudo install -m 0755 "${scanner_prefix}/bin/wayland-scanner" /usr/local/bin/wayland-scanner
+          sudo install -m 0644 "${scanner_prefix}/lib/pkgconfig/wayland-scanner.pc" /usr/local/lib/pkgconfig/wayland-scanner.pc
+          wayland-scanner --version
+          pkg-config --modversion wayland-scanner
 
       - name: Build Android arm64 host
         run: bash wayland-host/scripts/build-android.sh
