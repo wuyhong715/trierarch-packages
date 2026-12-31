@@ -748,6 +748,8 @@ struct trierarch_vulkan_presenter {
     VkCommandPool pool;
     VkCommandBuffer command;
     VkSemaphore acquired;
+    /* Signaled by rendering and consumed by Android WSI at present. */
+    VkSemaphore render_finished;
     VkFence frame_fence;
     bool frame_pending;
     VkImage pending_cursor_image;
@@ -828,6 +830,8 @@ static void destroy_presenter_objects(trierarch_vulkan_presenter *presenter) {
         if (presenter->cursor_pass) presenter->api.DestroyRenderPass(presenter->device, presenter->cursor_pass, NULL);
         if (presenter->command) presenter->api.DestroyCommandPool(presenter->device, presenter->pool, NULL);
         if (presenter->acquired) presenter->api.DestroySemaphore(presenter->device, presenter->acquired, NULL);
+        if (presenter->render_finished)
+            presenter->api.DestroySemaphore(presenter->device, presenter->render_finished, NULL);
         if (presenter->swapchain) presenter->api.DestroySwapchainKHR(presenter->device, presenter->swapchain, NULL);
         presenter->api.DestroyDevice(presenter->device, NULL);
     }
@@ -1448,6 +1452,8 @@ trierarch_vulkan_presenter *trierarch_vulkan_presenter_create(ANativeWindow *win
     VkSemaphoreCreateInfo semaphore_info = { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
     if (presenter->api.CreateSemaphore(presenter->device, &semaphore_info, NULL,
             &presenter->acquired) != VK_SUCCESS) goto fail;
+    if (presenter->api.CreateSemaphore(presenter->device, &semaphore_info, NULL,
+            &presenter->render_finished) != VK_SUCCESS) goto fail;
     if (!presenter->api.CreateFence || !presenter->api.DestroyFence ||
             !presenter->api.WaitForFences || !presenter->api.ResetFences) {
         LOGE("Vulkan fence entry points are missing");
@@ -1918,6 +1924,7 @@ static int presenter_present_source(trierarch_vulkan_presenter *presenter,
         .waitSemaphoreCount = 1, .pWaitSemaphores = &presenter->acquired,
         .pWaitDstStageMask = &wait_stage,
         .commandBufferCount = 1, .pCommandBuffers = &presenter->command,
+        .signalSemaphoreCount = 1, .pSignalSemaphores = &presenter->render_finished,
     };
     /* presenter_wait_frame() has already reset the fence.  The first async
      * submit uses the fence in its initial unsignaled state. */
@@ -1937,6 +1944,7 @@ static int presenter_present_source(trierarch_vulkan_presenter *presenter,
         import->layout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
     VkPresentInfoKHR present = {
         .sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
+        .waitSemaphoreCount = 1, .pWaitSemaphores = &presenter->render_finished,
         .swapchainCount = 1, .pSwapchains = &presenter->swapchain,
         .pImageIndices = &image_index,
     };
@@ -2499,6 +2507,7 @@ static int presenter_present_draws(trierarch_vulkan_presenter *presenter,
         .waitSemaphoreCount = 1, .pWaitSemaphores = &presenter->acquired,
         .pWaitDstStageMask = &wait_stage,
         .commandBufferCount = 1, .pCommandBuffers = &presenter->command,
+        .signalSemaphoreCount = 1, .pSignalSemaphores = &presenter->render_finished,
     };
     VkFence submit_fence = async ? presenter->frame_fence : VK_NULL_HANDLE;
     vk = presenter->api.QueueSubmit(presenter->queue, 1, &submit, submit_fence);
@@ -2518,6 +2527,7 @@ static int presenter_present_draws(trierarch_vulkan_presenter *presenter,
     }
     VkPresentInfoKHR present = {
         .sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
+        .waitSemaphoreCount = 1, .pWaitSemaphores = &presenter->render_finished,
         .swapchainCount = 1, .pSwapchains = &presenter->swapchain,
         .pImageIndices = &image_index,
     };
