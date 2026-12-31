@@ -4,8 +4,9 @@ use std::io::{self, Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
+use std::time::{Duration, Instant};
 
 pub type SessionId = i64;
 
@@ -90,6 +91,8 @@ struct Session {
     master_fd: RawFd,
     proot_child: Mutex<Option<proot::ChildProcess>>,
     closed: AtomicBool,
+    exited: Mutex<bool>,
+    exited_cv: Condvar,
 }
 
 impl Default for SessionManager {
@@ -165,6 +168,8 @@ impl SessionManager {
             master_fd,
             proot_child: Mutex::new(None),
             closed: AtomicBool::new(false),
+            exited: Mutex::new(false),
+            exited_cv: Condvar::new(),
         });
         self.sessions
             .lock()
@@ -193,6 +198,8 @@ impl SessionManager {
             master_fd,
             proot_child: Mutex::new(Some(child)),
             closed: AtomicBool::new(false),
+            exited: Mutex::new(false),
+            exited_cv: Condvar::new(),
         });
         self.sessions
             .lock()
@@ -220,11 +227,27 @@ impl SessionManager {
             .sessions
             .lock()
             .expect("session registry poisoned")
-            .remove(&id);
+            .get(&id)
+            .cloned();
         let Some(session) = session else {
             return false;
         };
         session.close();
+        // Do not report stop until the child reaper has observed exit. This
+        // prevents a new run from racing the old chroot/supervisor teardown.
+        let deadline = Instant::now() + Duration::from_secs(8);
+        let mut exited = session.exited.lock().expect("session exit state poisoned");
+        while !*exited {
+            let now = Instant::now();
+            if now >= deadline { break; }
+            let wait = deadline.saturating_duration_since(now);
+            let (next, _) = session.exited_cv.wait_timeout(exited, wait).expect("session exit wait poisoned");
+            exited = next;
+        }
+        if !*exited {
+            return false;
+        }
+        self.sessions.lock().expect("session registry poisoned").remove(&id);
         true
     }
 
@@ -322,6 +345,8 @@ fn spawn_reaper(
             registry.remove(&id);
         }
         drop(registry);
+        *session.exited.lock().expect("session exit state poisoned") = true;
+        session.exited_cv.notify_all();
         events.on_exited(id, result);
     });
 }

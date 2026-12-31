@@ -42,25 +42,39 @@ jobs:
           test -s wayland-host-arm64/libwayland-server.so
           test -s wayland-host-arm64/libffi.so
 
-      - name: Download upstream APK
+      - name: Build native PTY library
+        run: |
+          set -euo pipefail
+          rustup target add aarch64-linux-android
+          cargo install cargo-ndk --locked
+          cargo ndk -t arm64-v8a -P 24 build --manifest-path native/Cargo.toml --release
+          test -s native/target/aarch64-linux-android/release/libtrierarch_native.so
+
+      - name: Download upstream APK assets
         run: |
           set -euo pipefail
           curl --fail --location \
             https://github.com/Beauty114514/trierarch-app/releases/download/v0.6.1/Trierarch-0.6.1.apk \
             --output Trierarch-0.6.1-upstream.apk
-
-      - name: Replace Wayland host libraries
-        run: |
-          set -euo pipefail
           rm -rf apk-root
           mkdir apk-root
           unzip -q Trierarch-0.6.1-upstream.apk -d apk-root
-          install -m 0644 wayland-host-arm64/libtrierarch-wayland-host.so apk-root/lib/arm64-v8a/libtrierarch-wayland-host.so
-          install -m 0644 wayland-host-arm64/libwayland-server.so apk-root/lib/arm64-v8a/libwayland-server.so
-          install -m 0644 wayland-host-arm64/libffi.so apk-root/lib/arm64-v8a/libffi.so
-          rm -rf apk-root/META-INF
-          (cd apk-root && zip -qr -0 ../Trierarch-0.6.1-fencefix-unsigned.apk .)
-          test -s Trierarch-0.6.1-fencefix-unsigned.apk
+
+      - name: Build patched Android app from upstream source
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v0.6.1 https://github.com/Beauty114514/trierarch-app.git app-source
+          cp patches/android-app-lifecycle-hardening.patch app-source/
+          (cd app-source && git apply android-app-lifecycle-hardening.patch)
+          mkdir -p app-source/app/src/main/jniLibs/arm64-v8a
+          cp apk-root/lib/arm64-v8a/*.so app-source/app/src/main/jniLibs/arm64-v8a/
+          install -m 0644 wayland-host-arm64/libtrierarch-wayland-host.so app-source/app/src/main/jniLibs/arm64-v8a/libtrierarch-wayland-host.so
+          install -m 0644 wayland-host-arm64/libwayland-server.so app-source/app/src/main/jniLibs/arm64-v8a/libwayland-server.so
+          install -m 0644 wayland-host-arm64/libffi.so app-source/app/src/main/jniLibs/arm64-v8a/libffi.so
+          install -m 0644 native/target/aarch64-linux-android/release/libtrierarch_native.so app-source/app/src/main/jniLibs/arm64-v8a/libtrierarch_native.so
+          cd app-source
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/*.apk ../Trierarch-0.6.1-lifecycle-fencefix-unsigned.apk
 
       - name: Align and sign APK
         run: |

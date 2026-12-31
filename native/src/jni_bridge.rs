@@ -371,8 +371,8 @@ pub extern "system" fn Java_app_trierarch_nativebridge_NativePtyBridge_close(
     _: JNIEnv,
     _: JObject,
     session_id: jlong,
-) {
-    sessions().close(session_id);
+) -> jboolean {
+    sessions().close(session_id) as jboolean
 }
 
 fn java_string(env: &mut JNIEnv, value: JString) -> Result<String, String> {

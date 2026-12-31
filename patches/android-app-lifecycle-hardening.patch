@@ -1,0 +1,63 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 5d08f4f..f0bd21c 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -20,6 +20,10 @@
+             android:name=".MainActivity"
+             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
+             android:exported="true"
++            android:alwaysRetainTaskState="true"
++            android:excludeFromRecents="false"
++            android:noHistory="false"
++            android:stateNotNeeded="false"
+             android:windowSoftInputMode="adjustResize">
+             <intent-filter>
+                 <action android:name="android.intent.action.MAIN" />
+diff --git a/app/src/main/java/app/trierarch/nativebridge/NativePtyBridge.kt b/app/src/main/java/app/trierarch/nativebridge/NativePtyBridge.kt
+index 9d69f6b..11c7c42 100644
+--- a/app/src/main/java/app/trierarch/nativebridge/NativePtyBridge.kt
++++ b/app/src/main/java/app/trierarch/nativebridge/NativePtyBridge.kt
+@@ -79,7 +79,8 @@ object NativePtyBridge {
+ 
+     external fun resize(sessionId: Long, rows: Int, columns: Int): Boolean
+ 
+-    external fun close(sessionId: Long)
++    /** Requests teardown and returns only after the native reaper observed exit. */
++    external fun close(sessionId: Long): Boolean
+ }
+ 
+ interface SessionCallback {
+diff --git a/app/src/main/java/app/trierarch/terminal/DefaultTerminalViewModel.kt b/app/src/main/java/app/trierarch/terminal/DefaultTerminalViewModel.kt
+index c8824ae..2420fc0 100644
+--- a/app/src/main/java/app/trierarch/terminal/DefaultTerminalViewModel.kt
++++ b/app/src/main/java/app/trierarch/terminal/DefaultTerminalViewModel.kt
+@@ -196,9 +196,13 @@ class DefaultTerminalViewModel @JvmOverloads constructor(
+     }
+ 
+     private fun closeRuntime(id: String) {
+-        val runtime = runtimeSessions.remove(id) ?: return
++        val runtime = runtimeSessions[id] ?: return
+         runtime.session.setExitListener(null)
+         runtime.session.close()
++        // Remove the frontend record only after NativePtySession has completed
++        // the synchronous native close barrier. This keeps status/run aligned
++        // with the actual child process and prevents a stop->run race.
++        runtimeSessions.remove(id)
+         if (displayedProfileId == id) displayedProfileId = null
+         stopUnusedHosts()
+     }
+diff --git a/app/src/main/java/app/trierarch/terminal/NativePtySession.kt b/app/src/main/java/app/trierarch/terminal/NativePtySession.kt
+index f9d55cd..2827636 100644
+--- a/app/src/main/java/app/trierarch/terminal/NativePtySession.kt
++++ b/app/src/main/java/app/trierarch/terminal/NativePtySession.kt
+@@ -164,7 +164,9 @@ class NativePtySession private constructor(
+         outputRelay.close()
+         val id = sessionId
+         sessionId = 0L
+-        if (id != 0L) NativePtyBridge.close(id)
++        if (id != 0L && !NativePtyBridge.close(id)) {
++            appendDiagnostic("Trierarch session teardown timed out; native cleanup is still pending\n")
++        }
+         closeDiagnostics()
+         onScreenChanged = null
+         onExited = null
