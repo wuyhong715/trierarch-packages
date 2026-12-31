@@ -48,6 +48,7 @@ jobs:
           meson compile -C "${scanner_build}"
           meson install -C "${scanner_build}"
           sudo install -m 0755 "${scanner_prefix}/bin/wayland-scanner" /usr/local/bin/wayland-scanner
+          sudo mkdir -p /usr/local/lib/pkgconfig
           sudo install -m 0644 "${scanner_prefix}/lib/pkgconfig/wayland-scanner.pc" /usr/local/lib/pkgconfig/wayland-scanner.pc
           wayland-scanner --version
           pkg-config --modversion wayland-scanner
