@@ -88,26 +88,13 @@ EOF
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
           cp app/build/outputs/apk/release/*.apk ../Trierarch-0.6.1-lifecycle-fencefix-signed.apk
 
-      - name: Align and sign APK
+      - name: Verify release APK
         run: |
           set -euo pipefail
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-          keytool -genkeypair -noprompt \
-            -keystore fencefix-debug.keystore \
-            -storepass android -keypass android \
-            -alias androiddebugkey \
-            -dname "CN=Android Debug,O=Android,C=US" \
-            -keyalg RSA -keysize 2048 -validity 10000
-          "$BUILD_TOOLS/zipalign" -f -p 4 \
-            Trierarch-0.6.1-fencefix-unsigned.apk \
-            Trierarch-0.6.1-fencefix-aligned.apk
-          "$BUILD_TOOLS/apksigner" sign \
-            --ks fencefix-debug.keystore \
-            --ks-pass pass:android \
-            --key-pass pass:android \
-            --out Trierarch-0.6.1-fencefix.apk \
-            Trierarch-0.6.1-fencefix-aligned.apk
-          "$BUILD_TOOLS/apksigner" verify --verbose Trierarch-0.6.1-fencefix.apk
+          APK=$(find . -path "*/app/build/outputs/apk/release/*.apk" -type f | head -1)
+          test -n "$APK"
+          cp "$APK" Trierarch-0.6.1-fencefix.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose Trierarch-0.6.1-fencefix.apk
           sha256sum Trierarch-0.6.1-fencefix.apk > Trierarch-0.6.1-fencefix.apk.sha256
 
       - name: Upload patched APK
