@@ -73,6 +73,8 @@ jobs:
           cp -a wayland-host "$GITHUB_WORKSPACE/trierarch-packages/wayland-host"
           cp -a x11-host "$GITHUB_WORKSPACE/trierarch-packages/x11-host"
           cp -a scripts "$GITHUB_WORKSPACE/trierarch-packages/scripts"
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu
           # The upstream Gradle task rebuilds companion native artifacts; all
           # required source trees are now staged at its expected root.
           ln -sfn "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/trierarch-packages/source-root"
