@@ -1,0 +1,93 @@
+name: build patched Trierarch APK
+
+on:
+  push:
+    branches:
+      - fix/android-wsi-fence
+    paths:
+      - .github/workflows/build-fencefix-apk.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  package-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout package fork
+        uses: actions/checkout@v4
+        with:
+          ref: fix/android-wsi-fence
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Download patched Wayland host artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --location \
+            --header "Authorization: Bearer ${GH_TOKEN}" \
+            --header "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18302165663/zip" \
+            --output wayland-host-arm64.zip
+          mkdir -p wayland-host-arm64
+          unzip -q wayland-host-arm64.zip -d wayland-host-arm64
+          test -s wayland-host-arm64/libtrierarch-wayland-host.so
+          test -s wayland-host-arm64/libwayland-server.so
+          test -s wayland-host-arm64/libffi.so
+
+      - name: Download upstream APK
+        run: |
+          set -euo pipefail
+          curl --fail --location \
+            https://github.com/Beauty114514/trierarch-app/releases/download/v0.6.1/Trierarch-0.6.1.apk \
+            --output Trierarch-0.6.1-upstream.apk
+
+      - name: Replace Wayland host libraries
+        run: |
+          set -euo pipefail
+          rm -rf apk-root
+          mkdir apk-root
+          unzip -q Trierarch-0.6.1-upstream.apk -d apk-root
+          install -m 0644 wayland-host-arm64/libtrierarch-wayland-host.so apk-root/lib/arm64-v8a/libtrierarch-wayland-host.so
+          install -m 0644 wayland-host-arm64/libwayland-server.so apk-root/lib/arm64-v8a/libwayland-server.so
+          install -m 0644 wayland-host-arm64/libffi.so apk-root/lib/arm64-v8a/libffi.so
+          rm -rf apk-root/META-INF
+          (cd apk-root && zip -qr -0 ../Trierarch-0.6.1-fencefix-unsigned.apk .)
+          test -s Trierarch-0.6.1-fencefix-unsigned.apk
+
+      - name: Align and sign APK
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          keytool -genkeypair -noprompt \
+            -keystore fencefix-debug.keystore \
+            -storepass android -keypass android \
+            -alias androiddebugkey \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA -keysize 2048 -validity 10000
+          "$BUILD_TOOLS/zipalign" -f -p 4 \
+            Trierarch-0.6.1-fencefix-unsigned.apk \
+            Trierarch-0.6.1-fencefix-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks fencefix-debug.keystore \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --out Trierarch-0.6.1-fencefix.apk \
+            Trierarch-0.6.1-fencefix-aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose Trierarch-0.6.1-fencefix.apk
+          sha256sum Trierarch-0.6.1-fencefix.apk > Trierarch-0.6.1-fencefix.apk.sha256
+
+      - name: Upload patched APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: trierarch-0.6.1-fencefix-apk
+          path: |
+            Trierarch-0.6.1-fencefix.apk
+            Trierarch-0.6.1-fencefix.apk.sha256
