@@ -80,11 +80,11 @@ jobs:
             -alias ci -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Trierarch CI, OU=Fork, O=wuyhong715, L=local, ST=local, C=CN"
           cat > keystore.properties <<'EOF'
-storeFile=ci-release.p12
-storePassword=android
-keyAlias=ci
-keyPassword=android
-EOF
+          storeFile=ci-release.p12
+          storePassword=android
+          keyAlias=ci
+          keyPassword=android
+          EOF
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
           cp app/build/outputs/apk/release/*.apk ../Trierarch-0.6.1-lifecycle-fencefix-signed.apk
 
