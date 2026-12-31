@@ -81,7 +81,11 @@ jobs:
           cp patches/android-app-lifecycle-hardening.patch app-source/
           (cd app-source && git apply android-app-lifecycle-hardening.patch)
           mkdir -p app-source/app/src/main/jniLibs/arm64-v8a
-          cp apk-root/lib/arm64-v8a/*.so app-source/app/src/main/jniLibs/arm64-v8a/
+          for so in apk-root/lib/arm64-v8a/*.so; do
+            name=$(basename "$so")
+            case "$name" in libtrierarch-cli.so|libtrierarch_native.so) continue;; esac
+            cp "$so" app-source/app/src/main/jniLibs/arm64-v8a/
+          done
           install -m 0644 wayland-host-arm64/libtrierarch-wayland-host.so app-source/app/src/main/jniLibs/arm64-v8a/libtrierarch-wayland-host.so
           install -m 0644 wayland-host-arm64/libwayland-server.so app-source/app/src/main/jniLibs/arm64-v8a/libwayland-server.so
           install -m 0644 wayland-host-arm64/libffi.so app-source/app/src/main/jniLibs/arm64-v8a/libffi.so
