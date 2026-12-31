@@ -85,7 +85,7 @@ jobs:
           keyAlias=ci
           keyPassword=android
           EOF
-          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace --no-configuration-cache
           cp app/build/outputs/apk/release/*.apk ../Trierarch-0.6.1-lifecycle-fencefix-signed.apk
 
       - name: Verify release APK
