@@ -90,7 +90,6 @@ jobs:
           install -m 0644 wayland-host-arm64/libtrierarch-wayland-host.so app-source/app/src/main/jniLibs/arm64-v8a/libtrierarch-wayland-host.so
           install -m 0644 wayland-host-arm64/libwayland-server.so app-source/app/src/main/jniLibs/arm64-v8a/libwayland-server.so
           install -m 0644 wayland-host-arm64/libffi.so app-source/app/src/main/jniLibs/arm64-v8a/libffi.so
-          install -m 0644 native/target/aarch64-linux-android/release/libtrierarch_native.so app-source/app/src/main/jniLibs/arm64-v8a/libtrierarch_native.so
           cd app-source
           # The upstream repository intentionally requires a private release key.
           # Generate a CI-only local key so this fork can publish a signed APK.
